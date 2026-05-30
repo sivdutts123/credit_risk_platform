@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  app:
+    build: 
+      context: .
+    image: credit-risk-platform:latest
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./:/app:cached
+      - data_volume:/app/data
+      - models_volume:/app/models
+    env_file:
+      - .env
+    environment:
+      STREAMLIT_SERVER_ENABLECORS: "false"
+    command: ["app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    working_dir: /app
+
+  trainer:
+    build:
+      context: .
+    image: credit-risk-trainer:latest
+    depends_on:
+      - app
+    volumes:
+      - ./:/app:cached
+      - data_volume:/app/data
+      - models_volume:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["python", "-c", "from src.ml.train import train_and_save; train_and_save()"]
+    working_dir: /app
+    # This service is intended as a one-off job (use `docker-compose run --rm trainer`)
+
+volumes:
+  data_volume:
+  models_volume:
+
+networks:
+  default:
+    name: credit_risk_platform_net
